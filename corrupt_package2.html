@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corrupted Package Generator</title>
+</head>
+
+<body class="p-8 bg-gray-100">
+  <div class="max-w-xl mx-auto bg-white shadow-xl p-6 rounded-xl">
+    
+    <h2 class="text-2xl font-bold mb-4">Corrupted File Generator</h2>
+    <p class="text-gray-600 mb-4">
+      Upload any file and this tool will intentionally corrupt <b>10×512 bytes</b> in the middle of the file, while keeping the same file size.
+    </p>
+
+    <input type="file" id="fileInput" class="mb-4" />
+
+    <!-- Loading text -->
+    <div id="loading" class="hidden mb-3 font-semibold text-gray-700"></div>
+
+    <!-- Progress bar -->
+    <div id="progressBarWrapper" class="hidden w-full bg-gray-300 rounded-full h-3 mb-3">
+      <div id="progressBar" class="bg-blue-600 h-3 rounded-full" style="width:0%"></div>
+    </div>
+
+    <button onclick="corruptFile()" class="px-4 py-2 bg-blue-600 text-white rounded-lg">
+      Generate Corrupted File
+    </button>
+
+    <br><br>
+    <a id="downloadLink" style="display:none;" class="text-blue-700 font-semibold underline"></a>
+  </div>
+
+
+  <!-- CORRUPTION SCRIPT -->
+  <script>
+    function corruptFile() {
+      const fileInput = document.getElementById("fileInput");
+      const file = fileInput.files[0];
+
+      if (!file) {
+        alert("Please choose a file first");
+        return;
+      }
+
+      const link = document.getElementById("downloadLink");
+      const loading = document.getElementById("loading");
+      const progressWrapper = document.getElementById("progressBarWrapper");
+      const progressBar = document.getElementById("progressBar");
+
+      link.style.display = "none";
+
+      loading.style.display = "block";
+      loading.textContent = "Uploading: 0%";
+
+      const reader = new FileReader();
+
+      /* Upload Progress */
+      reader.onprogress = function (e) {
+        if (e.lengthComputable) {
+          const percent = Math.round((e.loaded / e.total) * 100);
+          loading.textContent = "Uploading: " + percent + "%";
+          progressWrapper.classList.remove("hidden");
+          progressBar.style.width = percent + "%";
+        }
+      };
+
+      reader.onloadstart = () => {
+        progressBar.style.width = "0%";
+      };
+
+      reader.onload = function (e) {
+        loading.textContent = "Generating corrupted file...";
+        progressBar.style.width = "100%";
+
+        setTimeout(() => {
+          const buffer = new Uint8Array(e.target.result);
+          const block = 512;
+
+          const part1 = buffer.slice(0, block * 10);
+          const part2 = new Uint8Array(block * 10);
+          window.crypto.getRandomValues(part2);
+          const part3 = buffer.slice(block * 20);
+
+          const corrupted = new Uint8Array(part1.length + part2.length + part3.length);
+          corrupted.set(part1, 0);
+          corrupted.set(part2, part1.length);
+          corrupted.set(part3, part1.length + part2.length);
+
+          const blob = new Blob([corrupted], { type: "application/octet-stream" });
+          const url = URL.createObjectURL(blob);
+
+          const originalExt = file.name.includes(".")
+            ? file.name.substring(file.name.lastIndexOf("."))
+            : "";
+
+          link.href = url;
+          link.download = file.name.replace(/(\.[^.]+)?$/, "-corrupted" + originalExt);
+          link.textContent = "Download Corrupted File (" + corrupted.length + " bytes)";
+          link.style.display = "block";
+
+          loading.textContent = "Completed!";
+        }, 500);
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+
+</body>
+</html>
